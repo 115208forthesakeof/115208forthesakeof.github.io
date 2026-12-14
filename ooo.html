@@ -1,10 +1,345 @@
+
 <!DOCTYPE html>
-<html>
-    <head>
-        <meta charset="utf-8">
-        <title>haha</title>
-    </head>
-    <body>
-        <h1>hello world 123</h1>
-    </body>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyrics Finder ♡</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg,#fff0f6,#fce4f3,#f4eaff);
+  color: #754a68;
+  min-height: 100vh;
+  text-align: center;
+}
+
+header { padding: 45px 15px 20px; }
+
+h1 {
+  font-size: 38px;
+  color: #e779ac;
+  margin-bottom: 10px;
+}
+
+.subtitle { color: #a77c99; }
+
+.search-box {
+  background: white;
+  max-width: 550px;
+  margin: 25px auto;
+  padding: 25px;
+  border-radius: 25px;
+  box-shadow: 0 8px 25px #e7a9ca55;
+}
+
+input {
+  width: 100%;
+  padding: 16px;
+  border: 2px solid #f6c5df;
+  border-radius: 15px;
+  font-size: 15px;
+  outline: none;
+}
+
+button {
+  border: none;
+  background: #ed88b6;
+  color: white;
+  padding: 13px 22px;
+  border-radius: 20px;
+  cursor: pointer;
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+button:hover { background: #db69a0; }
+
+#results {
+  max-width: 850px;
+  margin: 20px auto;
+  padding: 15px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(220px,1fr));
+  gap: 18px;
+}
+
+.card {
+  background: white;
+  padding: 20px;
+  border-radius: 22px;
+  box-shadow: 0 5px 15px #e7a9ca44;
+}
+
+.card h3 { color: #d96d9f; }
+
+.card p { color: #98758e; }
+
+.card button { margin: 5px; }
+
+.card a {
+  color: #cf6198;
+  text-decoration: none;
+}
+
+#message { padding: 15px; }
+
+footer {
+  padding: 30px;
+  color: #b18ba6;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🎀 Lyrics Finder ♡</h1>
+  <p class="subtitle">
+    Find your favorite song with just a few words.
+  </p>
+  <p>💗 英文歌 & 韓文歌搜尋器 💗</p>
+</header>
+
+<section class="search-box">
+  <h2>🔎 Search Lyrics</h2>
+  <p>輸入你記得的幾個歌詞單字就可以搜尋！</p>
+
+  <input
+    id="keyword"
+    placeholder="Enter English or Korean lyrics..."
+  >
+
+  <button onclick="searchLyrics()">
+    ✨ Search Song
+  </button>
+
+  <button onclick="showFavorites()">
+    ❤️ My Favorites
+  </button>
+
+  <button onclick="showSearch()">
+    🎵 Search Again
+  </button>
+</section>
+
+<div id="message">
+  ♡ 輸入歌詞，找出你想聽的歌曲吧！ ♡
+</div>
+
+<div id="results"></div>
+
+<footer>
+  Made with ♡ Lyrics Finder
+</footer>
+
+<script>
+const results = document.getElementById("results");
+const message = document.getElementById("message");
+const keyword = document.getElementById("keyword");
+
+let favorites = JSON.parse(
+  localStorage.getItem("lyricsFavorites") || "[]"
+);
+
+function makeButton(label, action) {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.onclick = action;
+  return button;
+}
+
+async function searchLyrics() {
+  const query = keyword.value.trim();
+
+  if (!query) {
+    message.textContent = "請輸入一些歌詞喔！♡";
+    return;
+  }
+
+  message.textContent = "🎀 正在努力尋找歌曲...";
+  results.innerHTML = "";
+
+  try {
+    const url =
+      "https://lrclib.net/api/search?q=" +
+      encodeURIComponent(query);
+
+    const response = await fetch(url);
+
+    if (!response.ok) throw new Error("Search failed");
+
+    const data = await response.json();
+
+    if (!Array.isArray(data) || data.length === 0) {
+      message.textContent =
+        "找不到符合的歌曲，試試其他單字吧！💗";
+      return;
+    }
+
+    message.textContent =
+      "✨ 找到 " + data.length + " 首可能的歌曲！";
+
+    renderSongs(data.slice(0, 30));
+
+  } catch (error) {
+    message.textContent =
+      "搜尋暫時無法使用，請稍後再試。";
+  }
+}
+
+function renderSongs(songs) {
+  results.innerHTML = "";
+
+  songs.forEach(song => {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const title = document.createElement("h3");
+    title.textContent = "🎵 " + (song.trackName || "未知歌曲");
+
+    const artist = document.createElement("p");
+    artist.textContent =
+      "🎤 " + (song.artistName || "未知歌手");
+
+    const album = document.createElement("p");
+    album.textContent =
+      "💿 " + (song.albumName || "專輯資訊暫無");
+
+    const favoriteButton = makeButton(
+      favorites.some(f => f.id === song.id)
+        ? "💗 已收藏"
+        : "♡ 收藏歌曲",
+      () => toggleFavorite(song)
+    );
+
+    const previewButton = makeButton(
+      "▶️ 尋找試聽",
+      () => findPreview(song, card)
+    );
+
+    const musicLink = document.createElement("a");
+    musicLink.textContent = "在 Apple Music 查看 ↗";
+    musicLink.target = "_blank";
+    musicLink.rel = "noopener noreferrer";
+    musicLink.href =
+      "https://music.apple.com/search?term=" +
+      encodeURIComponent(
+        (song.trackName || "") + " " +
+        (song.artistName || "")
+      );
+
+    card.append(
+      title,
+      artist,
+      album,
+      favoriteButton,
+      previewButton,
+      document.createElement("br"),
+      musicLink
+    );
+
+    results.appendChild(card);
+  });
+}
+
+function toggleFavorite(song) {
+  const index = favorites.findIndex(f => f.id === song.id);
+
+  if (index >= 0) {
+    favorites.splice(index, 1);
+  } else {
+    favorites.push(song);
+  }
+
+  localStorage.setItem(
+    "lyricsFavorites",
+    JSON.stringify(favorites)
+  );
+
+  message.textContent = "❤️ 收藏已更新！";
+
+  if (message.dataset.mode === "favorites") {
+    showFavorites();
+  } else {
+    searchLyricsFromCurrent();
+  }
+}
+
+function searchLyricsFromCurrent() {
+  // 重新顯示目前搜尋結果時不需要重新呼叫 API
+  // 收藏狀態會在下次搜尋時更新
+}
+
+async function findPreview(song, card) {
+  const button = [...card.querySelectorAll("button")]
+    .find(b => b.textContent === "▶️ 尋找試聽");
+
+  if (button) button.textContent = "搜尋中...";
+
+  try {
+    const term =
+      (song.trackName || "") + " " +
+      (song.artistName || "");
+
+    const url =
+      "https://itunes.apple.com/search?term=" +
+      encodeURIComponent(term) +
+      "&entity=song&limit=5";
+
+    const response = await fetch(url);
+    const data = await response.json();
+
+    const match = (data.results || []).find(
+      item => item.previewUrl
+    );
+
+    if (!match) {
+      if (button) button.textContent = "暫無試聽";
+      return;
+    }
+
+    const audio = document.createElement("audio");
+    audio.controls = true;
+    audio.src = match.previewUrl;
+    audio.preload = "none";
+    audio.style.width = "100%";
+
+    card.appendChild(audio);
+
+    if (button) button.remove();
+
+  } catch (error) {
+    if (button) button.textContent = "試聽暫不可用";
+  }
+}
+
+function showFavorites() {
+  message.dataset.mode = "favorites";
+  message.textContent = "💗 My Favorite Songs";
+
+  if (favorites.length === 0) {
+    results.innerHTML = "還沒有收藏歌曲喔！";
+    return;
+  }
+
+  renderSongs(favorites);
+}
+
+function showSearch() {
+  message.dataset.mode = "search";
+  message.textContent = "♡ 輸入歌詞開始搜尋吧！";
+  results.innerHTML = "";
+  keyword.value = "";
+}
+
+keyword.addEventListener("keydown", event => {
+  if (event.key === "Enter") searchLyrics();
+});
+</script>
+
+</body>
 </html>
